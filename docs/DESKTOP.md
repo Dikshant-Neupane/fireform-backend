@@ -1,6 +1,6 @@
 # Desktop Production Deployment
 
-FireForm ships as a self-contained desktop application for Windows, macOS, and Linux. The desktop build runs the entire stack locally — FastAPI backend, SQLite database, and Ollama LLM inference — without any external infrastructure or internet connection required after installation.
+FireForm ships as a desktop application for Windows, macOS, and Linux. The desktop build runs the stack on the user's computer: FastAPI backend, SQLite database, Ollama LLM inference and faster-whisper transcription. First run needs internet to install Ollama (if missing) and download the model. After that, data leaves the computer only if the user enables a cloud LLM provider (Gemini, OpenAI, Anthropic) or uses the weather (Open-Meteo) or address (OpenStreetMap Nominatim) lookups. Installers are published on the [fireform-frontend releases](https://github.com/fireform-core/fireform-frontend/releases) page.
 
 ---
 
@@ -76,9 +76,9 @@ On the very first launch:
 
 Releases are built automatically in two stages:
 
-### Stage 1 — Backend binary (`FireForm` repo)
+### Stage 1 — Backend binary (`fireform-backend` repo)
 
-Trigger: push a tag matching `v*` to `fireform-core/FireForm`.
+Trigger: push a tag matching `v*` to `fireform-core/fireform-backend`.
 
 Workflow: [`.github/workflows/build-desktop-binaries.yml`](../.github/workflows/build-desktop-binaries.yml)
 
@@ -104,7 +104,7 @@ Trigger: push the same `v*` tag to `fireform-core/fireform-frontend`.
 Workflow: [`.github/workflows/release.yml`](https://github.com/fireform-core/fireform-frontend/blob/main/.github/workflows/release.yml)
 
 The workflow:
-1. Downloads the matching `api-backend-{platform}` asset from the `FireForm` release.
+1. Downloads the matching `api-backend-{platform}` asset from the `fireform-backend` release.
 2. Places the binary in `bin/` so `electron-builder` picks it up via `extraResources`.
 3. Builds platform-native installers with `electron-builder`.
 4. Uploads installers to a GitHub Release on the frontend repo.
@@ -138,7 +138,7 @@ The Docker development stack is **unchanged**. Desktop mode is purely opt-in.
 To run the backend in desktop mode locally (without Electron):
 
 ```bash
-cd FireForm
+cd fireform-backend
 FIREFORM_DESKTOP=true \
 FIREFORM_DATA_DIR=/tmp/fireform-dev-data \
 DATABASE_URL="sqlite:////tmp/fireform-dev-data/fireform.db" \
@@ -149,7 +149,7 @@ PORT=8000 \
 To build the backend binary locally:
 
 ```bash
-cd FireForm
+cd fireform-backend
 .venv/bin/python scripts/fetch_whisper_model.py   # Whisper model the binary bundles (~490 MB)
 PYINSTALLER_CONFIG_DIR=./.pyinstaller_cache \
 .venv/bin/pyinstaller fireform-backend.spec --noconfirm
@@ -167,8 +167,8 @@ npm run dev      # opens Electron dev window pointing at localhost:5173
 If you want to test the full desktop flow in dev mode (with the binary):
 
 ```bash
-# After building dist/api-backend in the FireForm repo:
-cp ../FireForm/dist/api-backend ./bin/api-backend
+# After building dist/api-backend in the fireform-backend repo:
+cp ../fireform-backend/dist/api-backend ./bin/api-backend
 chmod +x ./bin/api-backend
 npm run dev
 ```

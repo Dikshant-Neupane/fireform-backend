@@ -1,36 +1,33 @@
-# Welcome to FireForm Docs
+# FireForm docs
 
-FireForm is the 1st Place Winner of the Reboot the Earth hackathon, hosted by the United Nations (UN) and UC Santa Cruz (UCSC).
+FireForm is an open-source, local-first tool that turns one incident description into filled PDF forms: report once, file everywhere. It is a recognized Digital Public Good (Digital Public Goods Alliance) and started at Reboot the Earth, a hackathon hosted by the United Nations and UC Santa Cruz, where the original team won 1st place.
 
-It is an open-source, agnostic system built to solve administrative overhead for first responders. FireForm is a Digital Public Good (DPG) designed to help departments like Cal Fire save hundreds of hours by eliminating redundant paperwork.
+Website: [fireform-core.github.io/fireform-website](https://fireform-core.github.io/fireform-website/)
 
-## 🚀 Navigation
+## Navigation
 
-- [ARCHITECTURE](ARCHITECTURE.md): High-level system design and component interaction.
-- [DESKTOP](DESKTOP.md): Download and run the Electron desktop app.
-- [DEPLOYMENT](DEPLOYMENT.md): Step-by-step guide to getting FireForm running.
-- [DATABASE](DATABASE.md): Information on database setup and management.
-- [DOCKER](DOCKER.md): Detailed guide on using Docker and Docker Compose.
+- [ARCHITECTURE](ARCHITECTURE.md): How a form gets filled, and how the backend is organized.
+- [DESKTOP](DESKTOP.md): How the desktop app is built and run.
+- [DEPLOYMENT](DEPLOYMENT.md): Running FireForm with Docker.
+- [DATABASE](DATABASE.md): Database setup and migrations.
+- [DOCKER](DOCKER.md): Docker and Docker Compose details.
 - [MULTI LLM SUPPORT](multi-llm-support/README.md): Use Ollama, OpenAI, Gemini, Anthropic or a custom server side by side.
 - [CONTRIBUTING](CONTRIBUTING.md): How you can help improve FireForm.
 - [SETUP](1.%20SETUP.md): Local development setup guide.
 - [PROJECT STRUCTURE](2.%20PROJECT_STRUCTURE.md): How the codebase is organized.
 
-## 🚩 The Problem
+## The problem
 
-First responders, like firefighters, are often required to report a single incident to multiple different agencies. Each agency has its own unique forms and templates. This forces firefighters to spend hours at the end of their shift filling out the same information over and over.
+First responders often have to report a single incident to several agencies. Each agency has its own forms, so the same information is typed again and again at the end of a shift.
 
-## 💡 The Solution
+## How FireForm works
 
-FireForm is a centralized **"report once, file everywhere"** system.
+1.  **One input:** the responder types or dictates one description of the incident.
+2.  **Extraction:** an LLM (by default a local model through Ollama) returns the values for the form's fields as JSON.
+3.  **Filling:** FireForm writes those values into each selected PDF template, and the user reviews the result.
 
-1.  **Single Input:** A firefighter records a single voice memo or fills out one "master" text field.
-2.  **AI Extraction:** The transcription is sent to an open-source LLM (via Ollama) which extracts all key information into structured JSON.
-3.  **Template Filling:** FireForm uses this JSON to automatically fill every required PDF template.
+### Features
 
-### ✨ Key Features
-
-- **Agnostic:** Works with any department's existing fillable PDF forms.
-- **AI-Powered:** Uses open-source, locally-run LLMs (Mistral). No data leaves the local machine.
-- **Single Point of Entry:** Eliminates redundant data entry entirely.
-- **Open-Source (DPG):** Built 100% with open-source tools.
+- **Works with existing forms:** any fillable PDF.
+- **Local AI by default:** open-weight models through Ollama, running on your computer. Cloud providers (Gemini, OpenAI, Anthropic) are optional and off until enabled; if you use one, your incident text is sent to it. Weather (Open-Meteo) and address (OpenStreetMap Nominatim) lookups are online and run only when used.
+- **Open source:** MIT licensed, built on open-source tools.

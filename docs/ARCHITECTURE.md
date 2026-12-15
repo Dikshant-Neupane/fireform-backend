@@ -1,70 +1,56 @@
 # FireForm Architecture
 
-FireForm is a system designed to automate the process of filling out PDF forms using information extracted from transcriptions via an LLM.
+FireForm fills PDF forms from one incident description. An LLM reads the description and returns the value for each form field; the backend writes those values into the PDF.
 
-## Pipeline Description
+This page describes the backend in this repository. The desktop UI is a React app packaged with Electron, in the separate [fireform-frontend](https://github.com/fireform-core/fireform-frontend) repository. It talks to this API at `http://127.0.0.1:8000`.
 
-The FireForm pipeline follows a structured flow from receiving raw user input to generating a finalized, filled PDF document.
+## How a form gets filled
 
-### High-Level Flow
-
-1.  **Template Preparation**: A standard PDF is processed to ensure it has interactive form fields.
-2.  **Input Acquisition**: The system receives a transcript (text) and a list of target fields to extract.
-3.  **LLM Extraction**: An LLM (via Ollama) processes the transcript to find values for each target field.
-4.  **Form Filling**: Extracted values are mapped and written into the PDF template.
-5.  **Output Generation**: A new, filled PDF is saved with a timestamped filename.
-
-### Component Interaction
+1.  **Template preparation:** a fillable PDF is uploaded as a template. For a flat PDF, `POST /api/v1/templates/make-fillable` uses `commonforms` to detect form regions and suggest fields.
+2.  **Input:** the user types a description, or records audio that is transcribed by Whisper (`faster-whisper` inside the desktop binary, a Whisper container in Docker).
+3.  **Schema:** `app/services/form_filler/template.py` reads the PDF's widgets with `pypdf` and builds a JSON schema for the form. Each field is described by the tooltip the form author gave it; tables are detected from the printed grid (`geometry.py`).
+4.  **Extraction (single pass):** `app/services/form_filler/filler.py` sends one prompt (instructions, the description, and the schema) to the selected LLM provider. With Ollama the schema is passed as `format`, so the output is constrained to it (`app/services/llm/ollama.py`).
+5.  **Filling:** the JSON answer is mapped back to widget names (table rows included) and written into a new PDF.
 
 ```mermaid
 sequenceDiagram
-    participant U as User/Frontend
-    participant FM as FileManipulator
-    participant LLM as LLM Module
-    participant O as Ollama (Mistral)
-    participant F as Filler
-    participant CF as CommonForms/pypdf
+    participant U as Frontend
+    participant R as API route (forms.py / jobs.py)
+    participant S as FormService
+    participant F as form_filler
+    participant L as LLM registry
+    participant P as Provider (Ollama by default)
 
-    U->>FM: fill_form(transcript, fields, pdf_path)
-    FM->>LLM: Set target_fields & transcript
-    FM->>F: fill_form(pdf_path, llm)
-    
-    activate F
-    F->>LLM: main_loop()
-    
-    activate LLM
-    loop For each field
-        LLM->>LLM: build_prompt(field)
-        LLM->>O: POST /api/generate
-        O-->>LLM: Extracted Value
-        LLM->>LLM: add_response_to_json(field, value)
-    end
-    LLM-->>F: Resulting JSON Data
-    deactivate LLM
-
-    F->>CF: Read PDF Template
-    F->>F: Sort Annotations (Visual Order)
-    F->>CF: Write values to Widgets
-    F->>CF: Write Filled PDF
-    F-->>FM: Path to filled PDF
-    deactivate F
-
-    FM-->>U: Final PDF Path
+    U->>R: POST /api/v1/forms/fill (template, description)
+    R->>S: fill_form(...)
+    S->>F: fill(pdf_path, narrative, ...)
+    F->>F: create_template(pdf) -> JSON schema
+    F->>L: generate_json(prompt, schema, provider, model)
+    L->>P: one request, schema-constrained
+    P-->>L: JSON answer
+    L-->>F: JSON text
+    F->>F: expand_output() -> widget values, write PDF
+    F-->>S: values + output path
+    S-->>R: submission record
+    R-->>U: filled PDF path
 ```
 
-### Key Components
+Long fills can also run as background jobs (`POST /api/v1/forms/jobs`, Celery; in the desktop build Celery runs in-process).
 
--   **`FileManipulator`**: The high-level orchestrator that manages the overall process.
--   **`LLM`**: Handles prompt engineering and communication with the local Ollama instance. It extracts structured data from unstructured text.
--   **`Filler`**: Handles the low-level PDF manipulation, ensuring that extracted data is placed into the correct form fields.
--   **`commonforms`**: A dependency used to prepare standard PDFs for filling.
--   **`pdfrw` / `pypdf`**: Libraries used for reading and writing PDF metadata and form field values.
+## LLM providers
 
-### Frontend
+`app/services/llm/` holds one registry of enabled providers. Ollama is the default and runs locally. Custom OpenAI-compatible servers are supported. Hosted providers (Gemini, OpenAI, Anthropic) are optional and stay off until the user enables them (`LLM_ALLOW_EXTERNAL=true`, or the consent setting in the desktop app). See [Multi-LLM support](multi-llm-support/README.md).
 
-The frontend is a vanilla HTML/CSS/JS application that can run in two ways:
+## Other services
 
-1.  **Browser:** Served by Docker via `python3 -m http.server` (see [DOCKER](DOCKER.md)).
-2.  **Desktop App:** Wrapped in [Electron](https://www.electronjs.org/) for native macOS, Windows, and Linux distribution (see [DESKTOP](DESKTOP.md)).
+- **Weather** (`app/services/external_apis/weather_api.py`): calls Open-Meteo when the user asks for it.
+- **Address lookup** (`app/services/external_apis/zipcode_api.py`): calls OpenStreetMap Nominatim when the user asks for it.
+- **Reports** (`app/services/reporting.py`): report PDFs for a chosen period, built from stored submissions (background job).
 
-Both modes load the same `index.html` and communicate with the FastAPI backend at `http://127.0.0.1:8000`.
+## Layers
+
+Routes handle HTTP only, services hold the logic, and all database access goes through `app/db/repositories.py`. See [Project Structure](2.%20PROJECT_STRUCTURE.md).
+
+## Storage
+
+SQLModel tables in `app/models/models.py`, migrated with Alembic (`alembic/versions/`). The desktop build uses SQLite; Docker uses PostgreSQL. See [DATABASE](DATABASE.md).

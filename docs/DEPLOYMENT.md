@@ -6,7 +6,7 @@ This guide covers deploying FireForm using Docker. By the end, you will have the
 
 | Requirement | Version | Install |
 | :--- | :--- | :--- |
-| Docker Desktop | 26.x or newer | [docker.com/get-started](https://www.docker.com/get-started/) |
+| Docker (Desktop or Engine) | 24 or newer (checked by `make init`) | [docker.com/get-started](https://www.docker.com/get-started/) |
 | WSL2 (Windows) | Latest | `wsl --update` |
 | Git | Any | [git-scm.com](https://git-scm.com/) |
 | Disk space | ~6GB free | For Docker images + LLM model |
@@ -16,8 +16,8 @@ This guide covers deploying FireForm using Docker. By the end, you will have the
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/fireform-core/FireForm
-cd FireForm
+git clone https://github.com/fireform-core/fireform-backend.git
+cd fireform-backend
 
 # 2. First-time setup (creates docker/.env.dev, picks a model)
 make init

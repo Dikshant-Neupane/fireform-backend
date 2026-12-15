@@ -1,37 +1,30 @@
-# Database and API Management
+# Database
 
-This guide explains how to set up, initialize, and manage the FireForm database.
+FireForm stores templates, submissions, jobs, profiles and LLM settings in a SQL database. Tables are SQLModel models in `app/models/models.py`; the schema is managed with Alembic (`alembic/versions/`).
 
-## Database Setup
+| Mode | Database | Default location |
+|:---|:---|:---|
+| Docker (`make fireform`) | PostgreSQL | `postgres` service; set by `DATABASE_URL` in `docker/.env.dev` |
+| Desktop app | SQLite | `{userData}/data/fireform.db` (see [DESKTOP](DESKTOP.md)) |
 
-To create the database file and initialize the tables, run the following command from the project root:
+## Setup and migrations
 
-```bash
-python -m api.db.init_db
-```
+The backend runs `alembic upgrade head` on startup (`app/db/init_db.py`), so a fresh database is created and an existing one is upgraded automatically. With SQLite, a backup is taken before upgrading and restored if the migration fails.
 
-> [!TIP]
-> After running this, you should see a `.db` file in the root of the project.
-
-## Running the API
-
-Once the database is initialized, start the FastAPI server:
+With the Docker stack running:
 
 ```bash
-uvicorn api.main:app --reload
+make migrate                         # apply pending migrations
+make migration msg="describe change" # generate a new migration from model changes
 ```
 
-If successful, you will see: `INFO: Uvicorn running on http://127.0.0.1:8000`
+## Trying the API
 
-## Testing Endpoints
+1.  Start the stack (`make fireform`, see the [Setup Guide](1.%20SETUP.md)).
+2.  Open [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+3.  Use the Swagger UI to call endpoints, for example `GET /api/v1/templates` or `POST /api/v1/templates/upload`.
 
-1.  Open your browser and go to [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
-2.  Use the **Swagger UI** to test endpoints like `POST /templates/create`.
-3.  Click **"Try it out"**, fill in the data, and click **"Execute"**.
+## Inspecting the data
 
-## Database Visualization
-
-The database file is excluded from Git to avoid conflicts. To visualize the database:
-
-1.  Install the **SQLite3 Editor** extension in VS Code.
-2.  Open the `.db` file directly.
+- **PostgreSQL:** connect to `127.0.0.1:5432` with any PostgreSQL client, using the credentials in `docker/dev/compose.yml`.
+- **SQLite:** open `fireform.db` with any SQLite tool (for example the `sqlite3` CLI or a VS Code SQLite extension).

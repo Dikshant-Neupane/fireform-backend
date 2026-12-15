@@ -18,6 +18,11 @@ else:
 # --- App metadata ---------------------------------------------------------
 APP_TITLE = "FireForm API"
 APP_VERSION = "1.1.2"
+APP_DESCRIPTION = (
+    "Backend for FireForm, an open-source, local-first tool that turns one incident "
+    "description into filled PDF forms. Extraction runs on a local Ollama model by default; "
+    "cloud LLM providers are optional and off until enabled."
+)
 
 # --- Desktop Mode ---------------------------------------------------------
 FIREFORM_DESKTOP = os.getenv("FIREFORM_DESKTOP", "false").lower() in ("true", "1", "yes")

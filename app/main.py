@@ -14,6 +14,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title=config.APP_TITLE,
+        description=config.APP_DESCRIPTION,
         version=config.APP_VERSION,
         lifespan=lifespan,
     )
