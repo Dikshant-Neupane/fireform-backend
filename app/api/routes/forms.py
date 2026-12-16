@@ -43,6 +43,7 @@ def fill_form(request: Request, form: FormFill, db: Session = Depends(get_db)):
             provider=form.provider,
             model=form.model,
             language=form.language.value if hasattr(form.language, "value") else str(form.language),
+            include_profile_context=form.include_profile_context,
         )
         return FormFillResponse(
             id=submission.id,

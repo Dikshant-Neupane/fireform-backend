@@ -38,6 +38,12 @@ FormFillRequest:
         - $ref: "enums.yaml#/SupportedLanguage"
       default: "en"
       description: Target language for prompt generation and form filling (e.g. en, es)
+    include_profile_context:
+      type: boolean
+      default: false
+      description: Add the current profile (see GET /profiles/) to the model
+        input. Has no effect when no profile is saved. With a cloud provider
+        the profile is sent to that provider.
 
 FormFillResponse:
   type: object
@@ -96,6 +102,12 @@ AsyncFormFillRequest:
         - $ref: "enums.yaml#/SupportedLanguage"
       default: "en"
       description: Target language for prompt generation and form filling (e.g. en, es)
+    include_profile_context:
+      type: boolean
+      default: false
+      description: Add the current profile (see GET /profiles/) to the model
+        input. Has no effect when no profile is saved. With a cloud provider
+        the profile is sent to that provider.
 
 AsyncFormFillResponse:
   type: object
