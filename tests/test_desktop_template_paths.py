@@ -25,7 +25,7 @@ def desktop_layout(tmp_path, monkeypatch):
     data.mkdir(parents=True)
     monkeypatch.setattr(paths, "PROJECT_ROOT", bundle)
     monkeypatch.setattr(paths, "DATA_DIR", data)
-    monkeypatch.setattr(paths, "DATA_DIR_IS_EXTERNAL", True)
+    monkeypatch.setattr(paths, "DATA_PATHS_USE_DATA_DIR", True)
     return bundle, data
 
 
@@ -65,13 +65,18 @@ class TestResolveRelativePath:
         with pytest.raises(HTTPException):
             paths._resolve_target_directory("data/../../outside")
 
-    def test_unchanged_when_the_data_dir_is_inside_the_project(self, tmp_path, monkeypatch):
-        """Docker and local dev: DATA_DIR is PROJECT_ROOT/data, nothing is remapped."""
-        monkeypatch.setattr(paths, "PROJECT_ROOT", tmp_path)
-        monkeypatch.setattr(paths, "DATA_DIR", tmp_path / "data")
-        monkeypatch.setattr(paths, "DATA_DIR_IS_EXTERNAL", False)
-        assert paths._resolve_target_directory("data/inputs") == tmp_path / "data" / "inputs"
-        assert paths._resolve_target_directory("src/inputs") == tmp_path / "src" / "inputs"
+    def test_unchanged_outside_the_desktop_build(self, tmp_path, monkeypatch):
+        """Docker sets FIREFORM_DATA_DIR to a volume outside the project and still
+        expects "data/inputs" to be the repo's mounted data/inputs folder."""
+        project = tmp_path / "app"
+        volume = tmp_path / "volume"
+        (project / "data" / "inputs").mkdir(parents=True)
+        volume.mkdir()
+        monkeypatch.setattr(paths, "PROJECT_ROOT", project)
+        monkeypatch.setattr(paths, "DATA_DIR", volume)
+        monkeypatch.setattr(paths, "DATA_PATHS_USE_DATA_DIR", False)
+        assert paths._resolve_target_directory("data/inputs") == project / "data" / "inputs"
+        assert paths._resolve_project_file("data/inputs/form.pdf") == project / "data" / "inputs" / "form.pdf"
 
 
 class TestUploadSurvivesRestart:

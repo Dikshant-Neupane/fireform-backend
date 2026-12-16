@@ -2,7 +2,7 @@ from pathlib import Path
 
 from fastapi import HTTPException
 
-from app.core.config import BASE_DIR, DATA_DIR, DATA_DIR_IS_EXTERNAL, DEFAULT_TEMPLATE_DIR
+from app.core.config import BASE_DIR, DATA_DIR, DATA_PATHS_USE_DATA_DIR, DEFAULT_TEMPLATE_DIR
 
 PROJECT_ROOT = BASE_DIR
 
@@ -15,17 +15,17 @@ def _is_allowed_path(candidate: Path) -> bool:
 def resolve_relative_path(relative: Path, *, for_write: bool = False) -> Path:
     """Resolve a project-relative path such as ``data/inputs/form.pdf``.
 
-    Normally that is just ``PROJECT_ROOT / relative``. When the data dir lives
-    outside the project (desktop build), ``data/...`` means DATA_DIR instead:
-    PROJECT_ROOT is then a temporary folder that is deleted when the app exits,
-    so anything written there is lost on restart.
+    Normally that is just ``PROJECT_ROOT / relative``. In the desktop build
+    ``data/...`` means DATA_DIR instead: PROJECT_ROOT is then a temporary folder
+    that is replaced on every launch, so anything written there is lost on
+    restart.
 
     Reads fall back to the project copy when the data dir has no such file, which
     keeps files bundled with the app (the seed template PDF) reachable. The
     caller still has to check the result with ``_is_allowed_path``.
     """
     project_candidate = (PROJECT_ROOT / relative).resolve()
-    if not DATA_DIR_IS_EXTERNAL or not relative.parts or relative.parts[0] != "data":
+    if not DATA_PATHS_USE_DATA_DIR or not relative.parts or relative.parts[0] != "data":
         return project_candidate
 
     data_candidate = (DATA_DIR / Path(*relative.parts[1:])).resolve()

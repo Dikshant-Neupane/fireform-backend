@@ -28,10 +28,11 @@ FIREFORM_DESKTOP = os.getenv("FIREFORM_DESKTOP", "false").lower() in ("true", "1
 # guard in the templates routes). Override the data dir with FIREFORM_DATA_DIR.
 DATA_DIR = Path(os.getenv("FIREFORM_DATA_DIR", BASE_DIR / "data")).resolve()
 DATA_DIR.mkdir(parents=True, exist_ok=True)
-# True when the data dir lives outside the project tree. The desktop app does
-# this: BASE_DIR is PyInstaller's temporary unpack folder, wiped on exit, and
-# FIREFORM_DATA_DIR points at the user's application-data folder.
-DATA_DIR_IS_EXTERNAL = DATA_DIR != (BASE_DIR / "data").resolve()
+# In the desktop build BASE_DIR is PyInstaller's temporary unpack folder, which is
+# replaced on every launch, so project-relative "data/..." paths have to resolve
+# to DATA_DIR (the user's application-data folder) instead. Docker keeps resolving
+# them against the project, where the repo's data/ folder is mounted.
+DATA_PATHS_USE_DATA_DIR = FIREFORM_DESKTOP or getattr(sys, "frozen", False)
 
 # Directory new uploads land in, as a project-relative string (was "src/inputs"
 # before the restructure). Override with FIREFORM_TEMPLATE_DIR.
