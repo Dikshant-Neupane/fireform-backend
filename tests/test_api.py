@@ -338,6 +338,33 @@ class TestFormEndpoints:
         assert call_kwargs["pdf_path"] == str(pdf_file)
         assert call_kwargs["narrative"] == "The employee is John Doe, email jdoe@ucsc.edu"
 
+    def test_fill_form_with_language_catalan(self, client, mock_controller, db, tmp_path, monkeypatch):
+        monkeypatch.setattr("app.core.paths.PROJECT_ROOT", tmp_path)
+        pdf_file = tmp_path / "employee.pdf"
+        pdf_file.write_bytes(b"%PDF-1.4 fake")
+        tpl_id = self._seed_template_at(client, str(pdf_file.relative_to(tmp_path)))
+        input_id = self._seed_input(db)
+
+        resp = client.post(f"{API_PREFIX}/forms/fill", json={
+            "template_id": tpl_id,
+            "input_id": str(input_id),
+            "language": "ca",
+        })
+        assert resp.status_code == 200
+        call_kwargs = mock_controller["mock_fill"].call_args.kwargs
+        assert call_kwargs["language"] == "ca"
+        assert call_kwargs["pdf_path"] == str(pdf_file)
+
+    def test_fill_form_rejects_unsupported_language(self, client, mock_controller, db):
+        input_id = self._seed_input(db)
+        resp = client.post(f"{API_PREFIX}/forms/fill", json={
+            "template_id": 1,
+            "input_id": str(input_id),
+            "language": "fr",
+        })
+        assert resp.status_code == 422
+        mock_controller["mock_fill"].assert_not_called()
+
     def test_fill_form_with_direct_input_text(self, client, mock_controller, db, tmp_path, monkeypatch):
         monkeypatch.setattr("app.core.paths.PROJECT_ROOT", tmp_path)
         pdf_file = tmp_path / "employee.pdf"

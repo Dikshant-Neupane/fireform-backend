@@ -134,3 +134,4 @@ class HealthState(str, Enum):
 class SupportedLanguage(str, Enum):
     en = "en"
     es = "es"
+    ca = "ca"
