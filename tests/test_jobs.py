@@ -190,6 +190,22 @@ class TestJobEndpoints:
             task_id=data["jobs"][0]["job_id"],
         )
 
+    @patch("app.api.routes.jobs.fill_form_task")
+    def test_submit_async_with_language_catalan(self, mock_task, client, db):
+        tpl_id = self._seed_template(client)
+        input_id = self._seed_input(db, transcript="text en català")
+        resp = client.post(f"{API_PREFIX}/forms/jobs", json={
+            "template_ids": [tpl_id],
+            "input_id": str(input_id),
+            "language": "ca",
+        })
+        assert resp.status_code == 200
+        data = resp.json()
+        mock_task.apply_async.assert_called_once_with(
+            (tpl_id, "text en català", str(input_id), "qwen2.5:1.5b", "ollama", "ca", None),
+            task_id=data["jobs"][0]["job_id"],
+        )
+
     def test_submit_empty_template_ids(self, client, db):
         input_id = self._seed_input(db, transcript="test")
         resp = client.post(f"{API_PREFIX}/forms/jobs", json={

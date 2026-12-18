@@ -39,6 +39,7 @@ def get_base_prompt(language: str = "en") -> str:
 
 PROMPT_EN = get_base_prompt("en")
 PROMPT_ES = get_base_prompt("es")
+PROMPT_CA = get_base_prompt("ca")
 PROMPT = PROMPT_EN
 
 
@@ -65,6 +66,16 @@ _PREPARER_TEXT = {
         ),
         "name": "Nombre",
         "position": "Cargo/Título",
+    },
+    "ca": {
+        "rule": (
+            "13. El bloc <form_preparer> és la persona que està emplenant aquest formulari. Fes-lo servir només "
+            "per als camps de nom i càrrec/títol de 'Preparat per', i només quan la narrativa no indiqui qui ha "
+            "preparat el formulari. No posis mai aquesta persona en cap taula, llista de contactes, assignació "
+            "ni cap altre camp. Tots els altres camps continuen sortint únicament de la narrativa."
+        ),
+        "name": "Nom",
+        "position": "Càrrec/Títol",
     },
 }
 
