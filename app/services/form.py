@@ -1,7 +1,7 @@
 import re
 from collections import Counter
 from datetime import datetime, timedelta, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlmodel import Session
 
@@ -110,7 +110,9 @@ class FormService:
             )
 
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-        out_name = f"{resolved_pdf.stem}_{timestamp}_filled.pdf"
+        # Fills can start in the same second (the worker runs several at once), so
+        # the time alone would let one submission overwrite another's PDF.
+        out_name = f"{resolved_pdf.stem}_{timestamp}_{uuid4().hex[:8]}_filled.pdf"
         if FIREFORM_DESKTOP:
             # In desktop mode PROJECT_ROOT is the PyInstaller temp dir; write
             # filled PDFs to the persistent DATA_DIR so they survive restarts.
