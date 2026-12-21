@@ -37,17 +37,20 @@ def test_rate_limit_forms_fill():
     assert response.headers["Retry-After"] == str(data["retry_after_seconds"])
 
 
-def test_rate_limit_templates_upload():
+def test_rate_limit_templates_upload(tmp_path, monkeypatch):
     """Test that the /templates/upload endpoint blocks requests after 10 hits per minute."""
     endpoint = f"{API_PREFIX}/templates/upload"
+    # Save the uploads in tmp_path, not in the project's data/inputs
+    monkeypatch.setattr("app.core.paths.PROJECT_ROOT", tmp_path)
+    form = {"directory": str(tmp_path)}
     
     files = {"file": ("dummy.pdf", b"dummy content", "application/pdf")}
     
     for _ in range(10):
-        response = client.post(endpoint, files=files)
+        response = client.post(endpoint, files=files, data=form)
         assert response.status_code != 429
         
-    response = client.post(endpoint, files=files)
+    response = client.post(endpoint, files=files, data=form)
     assert response.status_code == 429
     
     data = response.json()
