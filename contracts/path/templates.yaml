@@ -106,7 +106,7 @@ templates_upload:
               schema_data: null
               tables: null
       "400":
-        description: Missing filename, not a `.pdf` file, or `directory` outside the project
+        description: Missing filename, not a `.pdf` file, file name over 200 bytes, or `directory` outside the project
         content:
           application/json:
             schema:

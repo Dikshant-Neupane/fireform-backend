@@ -173,6 +173,14 @@ class TestTemplateEndpoints:
         assert body["detail"]["max_size_bytes"] == 5
         assert body["detail"]["received_size_bytes"] == 8
 
+    def test_upload_long_filename_rejected(self, client):
+        import io
+        name = "अ" * 70 + ".pdf"  # 74 characters, but 214 bytes in UTF-8
+        pdf = ("file", (name, io.BytesIO(b"%PDF-1.4"), "application/pdf"))
+        resp = client.post(f"{API_PREFIX}/templates/upload", files=[pdf])
+        assert resp.status_code == 400
+        assert "too long" in resp.json()["detail"]
+
     def test_preview_missing_file(self, client):
         resp = client.get(f"{API_PREFIX}/templates/preview", params={"path": "src/inputs/nonexistent.pdf"})
         assert resp.status_code == 404
