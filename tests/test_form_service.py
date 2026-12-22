@@ -1,5 +1,7 @@
 """Tests for FormService that verify the template description reaches the filler."""
 
+from datetime import datetime, timezone
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
@@ -54,3 +56,27 @@ def test_fill_and_persist_passes_template_description_to_filler(tmp_path):
     assert result.input_id == input_id
     assert result.input_text == "Wildfire reported near Blackwood Canyon."
     assert result.output_pdf_path.endswith("_filled.pdf")
+
+
+def test_fills_in_the_same_second_do_not_share_an_output_file(tmp_path, db):
+    """Two fills of one PDF can run in the same second, and each submission must
+    still serve its own narrative."""
+    (tmp_path / "template.pdf").touch()
+    template = Template(id=1, name="Test Template", fields={}, pdf_path="template.pdf")
+
+    def write_narrative(**kwargs):
+        Path(kwargs["out_path"]).write_text(kwargs["narrative"], encoding="utf-8")
+
+    with (
+        patch("app.services.form.filler.fill", side_effect=write_narrative),
+        patch("app.services.form.paths.PROJECT_ROOT", tmp_path),
+        patch("app.services.form.datetime") as clock,
+    ):
+        clock.now.return_value = datetime(2026, 7, 4, 10, 15, tzinfo=timezone.utc)
+        submissions = [
+            FormService().fill_and_persist(db, template, narrative, uuid4())
+            for narrative in ("Fire on Ridge Road.", "Flood on Mill Lane.")
+        ]
+
+    contents = [(tmp_path / s.output_pdf_path).read_text(encoding="utf-8") for s in submissions]
+    assert contents == ["Fire on Ridge Road.", "Flood on Mill Lane."]
