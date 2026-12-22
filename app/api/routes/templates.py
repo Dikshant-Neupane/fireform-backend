@@ -22,6 +22,9 @@ from app.api.middleware.rate_limiter import limiter
 router = APIRouter(prefix="/templates", tags=["templates"])
 
 _MAX_TEMPLATE_BYTES = 10 * 1024 * 1024  # 10 MB
+# File names are capped at 255 bytes, and FireForm adds up to 43 bytes later
+# (a duplicate upload's timestamp, then the filled copy's suffix).
+_MAX_TEMPLATE_NAME_BYTES = 200
 
 
 @router.post("/upload", response_model=TemplateUploadResponse)
@@ -36,6 +39,12 @@ async def upload_template_pdf(request: Request,
 
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
+
+    if len(filename.encode("utf-8")) > _MAX_TEMPLATE_NAME_BYTES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File name is too long (max {_MAX_TEMPLATE_NAME_BYTES} bytes).",
+        )
 
     # 413 — size check: fast path via Content-Length (no read), fallback via len(bytes)
     if file.size is not None and file.size > _MAX_TEMPLATE_BYTES:
