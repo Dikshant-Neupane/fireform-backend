@@ -230,7 +230,10 @@ async def websocket_transcribe(websocket: WebSocket) -> None:
                 chunk = msg["bytes"]
                 accumulated_audio_bytes.extend(chunk)
                 if not upstream_task.done():
-                    await upstream_ws.send(chunk)
+                    try:
+                        await upstream_ws.send(chunk)
+                    except websockets.ConnectionClosed:
+                        pass  # Whisper closed the stream; the recording goes on until Stop
 
             elif "text" in msg and msg["text"]:
                 try:
@@ -255,11 +258,12 @@ async def websocket_transcribe(websocket: WebSocket) -> None:
             pass
         upstream_task.cancel()
 
-    # Finalize transcription: if streaming produced a hypothesis, use it;
-    # otherwise transcribe accumulated PCM audio directly as fallback.
+    # Finalize transcription: the live text can miss speech, because Whisper closes the
+    # stream when the speaker pauses and the last words may not have arrived yet. So
+    # transcribe the whole recording, and only keep the live text if that fails.
     final_transcript = re.sub(r"\s+", " ", transcript_state["latest_transcript"]).strip()
 
-    if not final_transcript and accumulated_audio_bytes:
+    if accumulated_audio_bytes:
         try:
             loop = asyncio.get_running_loop()
             raw_pcm = bytes(accumulated_audio_bytes)
@@ -273,13 +277,13 @@ async def websocket_transcribe(websocket: WebSocket) -> None:
                 wf.setframerate(16000)
                 wf.writeframes(raw_pcm)
             wav_bytes = wav_io.getvalue()
-            final_transcript = await loop.run_in_executor(
+            full_transcript = await loop.run_in_executor(
                 None,
-                lambda: call_whisper_asr(wav_bytes, "recording.wav", "audio/wav"),
+                lambda: call_whisper_asr(wav_bytes, "recording.wav", "audio/wav", vad_filter=True),
             )
-            final_transcript = re.sub(r"\s+", " ", final_transcript or "").strip()
+            final_transcript = re.sub(r"\s+", " ", full_transcript or "").strip() or final_transcript
         except Exception as exc:
-            logger.warning("Fallback transcription failed: %s", exc)
+            logger.warning("Transcribing the whole recording failed, keeping the live text: %s", exc)
 
     final_translation = transcript_state["latest_translation"].strip()
     if enable_translation and final_transcript:
