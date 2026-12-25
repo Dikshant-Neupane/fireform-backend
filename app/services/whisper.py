@@ -6,7 +6,7 @@ from app.services import whisper_local
 _whisper_api_mode: str | None = None
 
 
-def call_whisper_asr(audio_bytes: bytes, filename: str, content_type: str) -> str:
+def call_whisper_asr(audio_bytes: bytes, filename: str, content_type: str, vad_filter: bool = False) -> str:
     """Transcribe audio and return the text.
 
     With WHISPER_LOCAL the audio is transcribed in this process. Otherwise it is posted
@@ -14,6 +14,9 @@ def call_whisper_asr(audio_bytes: bytes, filename: str, content_type: str) -> st
 
     Supports both legacy /asr endpoints (onerahmet) and OpenAI-compatible
     endpoints (/v1/audio/transcriptions) for faster-whisper-server.
+
+    vad_filter makes faster-whisper-server skip silences, where Whisper can repeat or
+    invent text. It fails if the audio has no speech at all.
 
     Raises ConnectionError if the service is unreachable, RuntimeError for any
     other HTTP failure. Callers map these to their own error codes.
@@ -55,6 +58,8 @@ def call_whisper_asr(audio_bytes: bytes, filename: str, content_type: str) -> st
     v1_url = f"{WHISPER_HOST}/v1/audio/transcriptions"
     v1_files = {"file": (filename, audio_bytes, content_type)}
     v1_data = {"model": WHISPER_MODEL, "response_format": "json"}
+    if vad_filter:
+        v1_data["vad_filter"] = "true"
 
     try:
         response = requests.post(v1_url, files=v1_files, data=v1_data, timeout=120)
