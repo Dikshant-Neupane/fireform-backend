@@ -27,16 +27,54 @@ from app.services.pdf_signer import sign_pdf_if_configured
 
 logger = logging.getLogger(__name__)
 
+# Common words to leave out of the common terms, for every supported language
 _STOPWORDS = {
-    "the", "and", "a", "of", "to", "in", "is", "that", "it", "was", "for", "on",
-    "as", "with", "by", "at", "an", "be", "this", "are", "from", "or", "have",
-    "has", "had", "but", "not", "he", "she", "they", "we", "i", "you", "my", "his",
-    "her", "their", "our", "me", "him", "them", "us", "about", "there", "their",
-    "were", "been", "would", "could", "should", "will", "can", "no", "yes", "any",
-    "so", "very", "patient", "presents", "with", "reported", "history", "shows",
-    "left", "right", "pain", "due", "after", "before", "emergency", "department",
-    "medical", "clinical"
+    "en": {
+        "the", "and", "a", "of", "to", "in", "is", "that", "it", "was", "for", "on",
+        "as", "with", "by", "at", "an", "be", "this", "are", "from", "or", "have",
+        "has", "had", "but", "not", "he", "she", "they", "we", "i", "you", "my", "his",
+        "her", "their", "our", "me", "him", "them", "us", "about", "there", "their",
+        "were", "been", "would", "could", "should", "will", "can", "no", "yes", "any",
+        "so", "very", "patient", "presents", "with", "reported", "history", "shows",
+        "left", "right", "pain", "due", "after", "before", "emergency", "department",
+        "medical", "clinical",
+    },
+    "es": {
+        "el", "la", "los", "las", "un", "una", "uno", "de", "del", "a", "al", "en", "y",
+        "o", "que", "se", "su", "sus", "le", "les", "lo", "nos", "con", "por", "para",
+        "sin", "sobre", "entre", "desde", "hasta", "durante", "tras", "antes", "después",
+        "cuando", "donde", "como", "porque", "debido", "pero", "más", "muy", "también",
+        "no", "este", "esta", "estos", "estas", "ese", "esa", "todo", "toda", "todos",
+        "todas", "es", "son", "ser", "sido", "era", "eran", "fue", "fueron", "está",
+        "están", "estaba", "estaban", "ha", "han", "hemos", "había", "habían", "hay",
+        "hubo",
+    },
+    "ca": {
+        "el", "la", "els", "les", "un", "una", "uns", "unes", "de", "del", "dels", "a",
+        "al", "als", "en", "i", "o", "que", "es", "se", "hi", "li", "ens", "seu", "seva",
+        "seus", "seves", "amb", "per", "pel", "pels", "sense", "sobre", "entre", "des",
+        "fins", "durant", "abans", "després", "quan", "on", "com", "perquè", "però",
+        "més", "molt", "també", "no", "aquest", "aquesta", "aquests", "aquestes", "això",
+        "tot", "tota", "tots", "totes", "és", "són", "ser", "era", "eren", "està",
+        "estan", "estat", "estava", "estaven", "ha", "han", "hem", "haver", "havia",
+        "havien", "va", "van", "vam", "vaig",
+    },
 }
+
+# Spanish or Catalan stop words that are real words in an English report (a van, ALS, hay).
+# They don't count when guessing the language, so short English notes keep them.
+_ALSO_ENGLISH = {"als", "hay", "per", "son", "van"}
+
+# Letters of any language. Catalan also has "·" inside words, like in "col·lisió".
+_WORD = re.compile(r"\b[^\W\d_]+(?:·[^\W\d_]+)*\b")
+
+
+def _get_terms(narrative: str) -> list[str]:
+    """Words of a narrative that can be common terms: 3 to 15 letters, no stop words."""
+    words = _WORD.findall(narrative.lower())
+    # The language isn't stored, so use the list that matches the most words (English on a tie)
+    stopwords = max(_STOPWORDS.values(), key=lambda s: len((s - _ALSO_ENGLISH).intersection(words)))
+    return [w for w in words if 3 <= len(w) <= 15 and w not in stopwords]
 
 
 class FormService:
@@ -194,10 +232,7 @@ class FormService:
                 daily_counts[date_str] += 1
 
             if sub.input_text:
-                found_words = re.findall(r"\b[a-zA-Z]{3,15}\b", sub.input_text.lower())
-                for w in found_words:
-                    if w not in _STOPWORDS:
-                        words.append(w)
+                words.extend(_get_terms(sub.input_text))
 
         sorted_daily = [{"date": k, "count": v} for k, v in sorted(daily_counts.items())]
         sorted_templates = [{"template_name": k, "count": v} for k, v in template_counts.most_common()]

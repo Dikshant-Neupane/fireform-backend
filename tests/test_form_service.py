@@ -5,8 +5,11 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
-from app.models import Template
-from app.services.form import FormService
+import pytest
+
+from app.api.schemas.enums import SupportedLanguage
+from app.models import FormSubmission, Template
+from app.services.form import _STOPWORDS, FormService
 
 
 def test_fill_and_persist_passes_template_description_to_filler(tmp_path):
@@ -80,3 +83,36 @@ def test_fills_in_the_same_second_do_not_share_an_output_file(tmp_path, db):
 
     contents = [(tmp_path / s.output_pdf_path).read_text(encoding="utf-8") for s in submissions]
     assert contents == ["Fire on Ridge Road.", "Flood on Mill Lane."]
+
+
+@pytest.mark.parametrize(
+    "narrative, terms",
+    [
+        (
+            "Van hit a hay truck, ALS requested.",
+            {"van", "hit", "hay", "truck", "als", "requested"},
+        ),
+        (
+            "La explosión dañó el almacén y no hay víctimas.",
+            {"explosión", "dañó", "almacén", "víctimas"},
+        ),
+        (
+            "Els bombers van atendre els il·lesos de la col·lisió.",
+            {"bombers", "atendre", "il·lesos", "col·lisió"},
+        ),
+    ],
+    ids=["en", "es", "ca"],
+)
+def test_common_terms_in_every_language(db, narrative, terms):
+    """Words with accents count, and each language has its own stop words: "van" is
+    a vehicle in English, but only part of the past tense in Catalan."""
+    db.add(FormSubmission(template_id=1, input_text=narrative, output_pdf_path="filled.pdf"))
+    db.commit()
+
+    common_terms = FormService().get_analytics(db)["common_terms"]
+
+    assert {term["word"] for term in common_terms} == terms
+
+
+def test_every_supported_language_has_stopwords():
+    assert set(_STOPWORDS) == {language.value for language in SupportedLanguage}
